@@ -26,7 +26,7 @@ CREATE TABLE customers (
   milk_type ENUM('COW', 'BUFFALO', 'MIXED') NOT NULL DEFAULT 'BUFFALO',
   default_daily_qty DECIMAL(6,2) NOT NULL DEFAULT 1.00,
   delivery_shift ENUM('MORNING', 'EVENING', 'BOTH') NOT NULL DEFAULT 'BOTH',
-  custom_milk_rate DECIMAL(8,2) NOT NULL,
+  custom_milk_rate DECIMAL(8,2) NOT NULL DEFAULT 0.00,
   status ENUM('ACTIVE', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
   notes TEXT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -46,7 +46,23 @@ CREATE TABLE employees (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- 4. Milk Rates
+-- 4. Admin-Configurable Fat-Based Rate Chart
+CREATE TABLE fat_rate_chart (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  milk_type ENUM('COW', 'BUFFALO', 'MIXED') NOT NULL DEFAULT 'BUFFALO',
+  min_fat DECIMAL(4,2) NOT NULL,
+  max_fat DECIMAL(4,2) NOT NULL,
+  rate_per_litre DECIMAL(8,2) NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_by INT NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT chk_fat_range CHECK (min_fat >= 1.00 AND max_fat <= 12.00 AND min_fat <= max_fat),
+  CONSTRAINT chk_fat_rate CHECK (rate_per_litre > 0),
+  INDEX idx_fat_lookup (milk_type, is_active, min_fat, max_fat)
+);
+
+-- 5. Legacy / Custom Milk Rates
 CREATE TABLE milk_rates (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NULL,
@@ -59,16 +75,22 @@ CREATE TABLE milk_rates (
   FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
--- 5. Daily Milk Entries
+-- 6. Daily Milk Entries (Separate Morning/Evening Fat % + Locked Historical Rates)
 CREATE TABLE milk_entries (
   id INT AUTO_INCREMENT PRIMARY KEY,
   entry_date DATE NOT NULL,
   customer_id INT NOT NULL,
   morning_qty DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  morning_fat DECIMAL(4,2) NULL,
+  morning_rate DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+  morning_amount DECIMAL(10,2) GENERATED ALWAYS AS (ROUND(morning_qty * morning_rate, 2)) STORED,
   evening_qty DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  evening_fat DECIMAL(4,2) NULL,
+  evening_rate DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+  evening_amount DECIMAL(10,2) GENERATED ALWAYS AS (ROUND(evening_qty * evening_rate, 2)) STORED,
   total_qty DECIMAL(6,2) GENERATED ALWAYS AS (morning_qty + evening_qty) STORED,
-  applied_rate DECIMAL(8,2) NOT NULL,
-  total_amount DECIMAL(10,2) GENERATED ALWAYS AS ((morning_qty + evening_qty) * applied_rate) STORED,
+  applied_rate DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+  total_amount DECIMAL(10,2) GENERATED ALWAYS AS (ROUND((morning_qty * morning_rate) + (evening_qty * evening_rate), 2)) STORED,
   is_holiday_zero BOOLEAN NOT NULL DEFAULT FALSE,
   remarks VARCHAR(255) NULL,
   weekly_settlement_id INT NULL,
@@ -79,10 +101,12 @@ CREATE TABLE milk_entries (
   UNIQUE KEY uq_customer_date (customer_id, entry_date),
   FOREIGN KEY (customer_id) REFERENCES customers(id),
   FOREIGN KEY (recorded_by) REFERENCES users(id),
-  INDEX idx_entry_date (entry_date)
+  INDEX idx_entry_date (entry_date),
+  CONSTRAINT chk_morn_fat CHECK (morning_qty = 0 OR (morning_fat IS NOT NULL AND morning_rate > 0)),
+  CONSTRAINT chk_eve_fat CHECK (evening_qty = 0 OR (evening_fat IS NOT NULL AND evening_rate > 0))
 );
 
--- 6. Customer Loan Master Account
+-- 7. Customer Loan Master Account
 CREATE TABLE loan_accounts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL UNIQUE,
@@ -96,7 +120,7 @@ CREATE TABLE loan_accounts (
   FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 
--- 7. Advances
+-- 8. Advances
 CREATE TABLE advances (
   id INT AUTO_INCREMENT PRIMARY KEY,
   advance_code VARCHAR(25) NOT NULL UNIQUE,
@@ -113,7 +137,7 @@ CREATE TABLE advances (
   FOREIGN KEY (recorded_by) REFERENCES users(id)
 );
 
--- 8. Loan Transactions
+-- 9. Loan Transactions
 CREATE TABLE loan_transactions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL,
@@ -131,7 +155,7 @@ CREATE TABLE loan_transactions (
   INDEX idx_loan_txn_customer (customer_id, txn_date)
 );
 
--- 9. Weekly Settlements
+-- 10. Weekly Settlements
 CREATE TABLE weekly_settlements (
   id INT AUTO_INCREMENT PRIMARY KEY,
   settlement_code VARCHAR(25) NOT NULL UNIQUE,
@@ -139,6 +163,7 @@ CREATE TABLE weekly_settlements (
   week_start_date DATE NOT NULL,
   week_end_date DATE NOT NULL,
   total_milk_qty DECIMAL(8,2) NOT NULL,
+  avg_fat DECIMAL(4,2) NOT NULL DEFAULT 0.00,
   total_milk_amount DECIMAL(10,2) NOT NULL,
   previous_loan_balance DECIMAL(12,2) NOT NULL,
   scheduled_loan_deduction DECIMAL(10,2) NOT NULL,
@@ -156,7 +181,7 @@ CREATE TABLE weekly_settlements (
   FOREIGN KEY (approved_by) REFERENCES users(id)
 );
 
--- 10. Loan Deductions
+-- 11. Loan Deductions
 CREATE TABLE loan_deductions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL,
@@ -170,7 +195,7 @@ CREATE TABLE loan_deductions (
   FOREIGN KEY (weekly_settlement_id) REFERENCES weekly_settlements(id)
 );
 
--- 11. Monthly Bills
+-- 12. Monthly Bills
 CREATE TABLE monthly_bills (
   id INT AUTO_INCREMENT PRIMARY KEY,
   bill_number VARCHAR(30) NOT NULL UNIQUE,
@@ -179,6 +204,7 @@ CREATE TABLE monthly_bills (
   total_morning_qty DECIMAL(8,2) NOT NULL,
   total_evening_qty DECIMAL(8,2) NOT NULL,
   total_milk_qty DECIMAL(8,2) NOT NULL,
+  avg_fat DECIMAL(4,2) NOT NULL DEFAULT 0.00,
   milk_amount DECIMAL(12,2) NOT NULL,
   previous_milk_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   weekly_settled_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
@@ -192,19 +218,23 @@ CREATE TABLE monthly_bills (
   FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 
--- 12. Bill Items
+-- 13. Bill Items (Preserves Daily Morning/Evening Fat % and Locked Rates)
 CREATE TABLE bill_items (
   id INT AUTO_INCREMENT PRIMARY KEY,
   monthly_bill_id INT NOT NULL,
   entry_date DATE NOT NULL,
   morning_qty DECIMAL(6,2) NOT NULL,
+  morning_fat DECIMAL(4,2) NULL,
+  morning_rate DECIMAL(8,2) NOT NULL DEFAULT 0.00,
   evening_qty DECIMAL(6,2) NOT NULL,
+  evening_fat DECIMAL(4,2) NULL,
+  evening_rate DECIMAL(8,2) NOT NULL DEFAULT 0.00,
   rate DECIMAL(8,2) NOT NULL,
   amount DECIMAL(10,2) NOT NULL,
   FOREIGN KEY (monthly_bill_id) REFERENCES monthly_bills(id) ON DELETE CASCADE
 );
 
--- 13. Payments
+-- 14. Payments
 CREATE TABLE payments (
   id INT AUTO_INCREMENT PRIMARY KEY,
   payment_code VARCHAR(25) NOT NULL UNIQUE,
@@ -225,7 +255,7 @@ CREATE TABLE payments (
   FOREIGN KEY (recorded_by) REFERENCES users(id)
 );
 
--- 14. Payment Receipts
+-- 15. Payment Receipts
 CREATE TABLE payment_receipts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   receipt_number VARCHAR(30) NOT NULL UNIQUE,
@@ -235,7 +265,7 @@ CREATE TABLE payment_receipts (
   FOREIGN KEY (payment_id) REFERENCES payments(id)
 );
 
--- 15. Delivery Schedules & Holidays
+-- 16. Delivery Schedules & Holidays
 CREATE TABLE delivery_schedules (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NULL,
@@ -246,7 +276,7 @@ CREATE TABLE delivery_schedules (
   FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
 );
 
--- 16. Notifications
+-- 17. Notifications
 CREATE TABLE notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL,
@@ -258,7 +288,7 @@ CREATE TABLE notifications (
   FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 
--- 17. Audit Logs
+-- 18. Audit Logs
 CREATE TABLE audit_logs (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
@@ -271,7 +301,7 @@ CREATE TABLE audit_logs (
   FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
--- 18. Business Settings
+-- 19. Business Settings
 CREATE TABLE business_settings (
   id INT PRIMARY KEY DEFAULT 1,
   dairy_name VARCHAR(150) NOT NULL DEFAULT 'Shree Basaveshwar Dairy Farm',
@@ -282,3 +312,14 @@ CREATE TABLE business_settings (
   default_buffalo_rate DECIMAL(8,2) NOT NULL DEFAULT 48.00,
   settlement_day ENUM('SUNDAY', 'MONDAY', 'SATURDAY') NOT NULL DEFAULT 'SUNDAY'
 );
+
+-- Seed Default Fat Rate Slabs
+INSERT INTO fat_rate_chart (milk_type, min_fat, max_fat, rate_per_litre) VALUES
+('COW', 3.00, 3.90, 35.00),
+('COW', 4.00, 4.90, 38.00),
+('COW', 5.00, 6.50, 42.00),
+('BUFFALO', 5.00, 5.90, 44.00),
+('BUFFALO', 6.00, 6.90, 48.00),
+('BUFFALO', 7.00, 10.00, 52.00),
+('MIXED', 4.00, 5.40, 40.00),
+('MIXED', 5.50, 7.50, 45.00);
