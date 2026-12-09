@@ -1,0 +1,7 @@
+﻿node_modules/
+.env
+.env.*
+backend/.env
+!.env.example
+!backend/.env.example
+.DS_Store

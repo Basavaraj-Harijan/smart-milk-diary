@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Milk Diary – ಸ್ಮಾರ್ಟ್ ಹಾಲಿನ ಡೈರಿ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Kannada', sans-serif;
+      background-color: #FAF8F3;
+      color: #1E293B;
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #D97706 0%, #F59E0B 50%, #B45309 100%);
+    }
+    .forest-gradient {
+      background: linear-gradient(135deg, #14532D 0%, #15803D 100%);
+    }
+    @media print {
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- TOP NAVBAR -->
+  <header class="bg-white/95 backdrop-blur border-b border-emerald-100 sticky top-0 z-40 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('home')">
+        <div class="w-11 h-11 rounded-2xl forest-gradient text-white flex items-center justify-center text-2xl shadow-sm">🥛</div>
+        <div>
+          <h1 data-i18n="app_title" class="text-lg sm:text-xl font-extrabold text-emerald-950 tracking-tight">Smart Milk Diary</h1>
+          <p data-i18n="app_tagline" class="text-[11px] font-semibold text-amber-700">Traditional Dairy Business, Digital Future</p>
+        </div>
+      </div>
+
+      <!-- INSTANT CUSTOMER QUICK SEARCH BAR -->
+      <div class="relative flex-1 max-w-md min-w-[240px]">
+        <div class="flex items-center bg-emerald-50/70 border border-emerald-200 focus-within:border-emerald-600 focus-within:bg-white rounded-xl px-3 py-2 transition">
+          <span class="text-emerald-700 mr-2">🔍</span>
+          <input
+            id="globalCustomerSearch"
+            type="text"
+            oninput="handleQuickSearch(this.value)"
+            onfocus="handleQuickSearch(this.value)"
+            placeholder="Search Customer Name, Mobile, Village or ID..."
+            class="w-full bg-transparent text-xs sm:text-sm font-medium focus:outline-none text-slate-800"
+          />
+          <button onclick="clearQuickSearch()" id="clearSearchBtn" class="hidden text-xs text-slate-400 hover:text-slate-700 font-bold ml-1">✕</button>
+        </div>
+        <div id="quickSearchDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-emerald-200 shadow-xl z-50 max-h-80 overflow-y-auto divide-y divide-slate-100"></div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- LANGUAGE TOGGLE (ENGLISH / KANNADA) -->
+        <select id="langSwitcher" onchange="switchLanguage(this.value)" class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs font-extrabold">
+          <option value="en">🌐 English</option>
+          <option value="kn">🌐 ಕನ್ನಡ</option>
+        </select>
+
+        <select id="roleSwitcher" onchange="switchRole(this.value)" class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-bold">
+          <option value="ADMIN">Owner / Admin</option>
+          <option value="EMPLOYEE">Staff</option>
+          <option value="CUSTOMER">Customer</option>
+        </select>
+
+        <button data-i18n="btn_give_advance" onclick="openAdvanceModal()" class="admin-only px-3.5 py-2 rounded-xl gold-gradient text-white text-xs font-extrabold shadow-sm">
+          + Give Advance
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="max-w-7xl mx-auto px-4 flex gap-1.5 overflow-x-auto border-t border-slate-100 py-1.5">
+      <button data-tab="home" data-i18n="nav_home" onclick="switchTab('home')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-700 text-white whitespace-nowrap">🏡 Home</button>
+      <button data-tab="dashboard" data-i18n="nav_dashboard" onclick="switchTab('dashboard')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-emerald-50 whitespace-nowrap">📊 Dashboard</button>
+      <button data-tab="profile" data-i18n="nav_profile" onclick="switchTab('profile')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-emerald-50 whitespace-nowrap">👤 Customer 360° Profile</button>
+      <button data-tab="milk-entry" data-i18n="nav_milk" onclick="switchTab('milk-entry')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-emerald-50 whitespace-nowrap">🥛 Daily Milk Entry</button>
+      <button data-tab="customers" data-i18n="nav_customers" onclick="switchTab('customers')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-emerald-50 whitespace-nowrap">👥 All Customers</button>
+      <button data-tab="loans" data-i18n="nav_loans" onclick="switchTab('loans')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-emerald-50 whitespace-nowrap">💰 Advances & Loans</button>
+      <button data-tab="settlements" data-i18n="nav_settlements" onclick="switchTab('settlements')" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-emerald-50 whitespace-nowrap">📅 Weekly Settlements</button>
+    </nav>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+    <!-- TAB 0: WELCOME HOMEPAGE (MOTHER COW & CALF) -->
+    <section id="tab-home" class="space-y-6">
+      <div class="bg-white rounded-3xl border border-emerald-100 shadow-md overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div class="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-center space-y-5 bg-gradient-to-br from-white via-emerald-50/40 to-amber-50/40">
+          <span data-i18n="hero_badge" class="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">
+            🌿 Pure Village Dairy Management
+          </span>
+          <h1 data-i18n="hero_welcome" class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-emerald-950 leading-tight">
+            Welcome to Smart Milk Diary
+          </h1>
+          <p data-i18n="app_tagline" class="text-base sm:text-lg font-bold text-emerald-800">
+            Traditional Dairy Business, Digital Future
+          </p>
+          <p data-i18n="hero_desc" class="text-sm text-slate-600 leading-relaxed">
+            Replace handwritten village milk notebooks with an accurate, transparent digital dairy system—tracking Morning & Evening litres, customer advances, automatic weekly loan deductions, and instant WhatsApp statements.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button data-i18n="btn_go_dashboard" onclick="switchTab('dashboard')" class="px-6 py-3.5 rounded-2xl forest-gradient text-white text-sm font-extrabold shadow-md hover:opacity-95 transition">
+              Go to Dashboard →
+            </button>
+            <button data-i18n="btn_reg_customer" onclick="openCustomerModal()" class="px-6 py-3.5 rounded-2xl gold-gradient text-white text-sm font-extrabold shadow-md hover:opacity-95 transition">
+              + Register Customer
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 relative min-h-[300px] sm:min-h-[380px] bg-emerald-900">
+          <img
+            src="https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?auto=format&fit=crop&w=1200&q=85"
+            alt="Mother cow lovingly caring for her baby calf in a sunlit green village farm"
+            class="w-full h-full object-cover"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-emerald-950/75 via-transparent to-transparent flex items-end p-6">
+            <div class="text-white">
+              <p data-i18n="farm_name" class="text-xs uppercase tracking-wider text-amber-300 font-extrabold">Shree Basaveshwar Dairy Farm</p>
+              <p data-i18n="farm_sub" class="text-sm font-semibold">Morning & Evening Collection • Automatic Loan Ledger • Zero Calculation Errors</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-emerald-100 p-5 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xl mb-3">🥛</div>
+          <h3 data-i18n="feat1_title" class="font-extrabold text-base text-emerald-950">Morning & Evening Patti</h3>
+          <p data-i18n="feat1_desc" class="text-xs text-slate-600 mt-1">Separate Morning Litre, Morning Patti, Evening Litre, and Evening Patti tracking with locked historical rates.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-amber-100 p-5 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-xl mb-3">💰</div>
+          <h3 data-i18n="feat2_title" class="font-extrabold text-base text-emerald-950">Weekly Loan Auto-Deduction</h3>
+          <p data-i18n="feat2_desc" class="text-xs text-slate-600 mt-1">Automatically deducts configured weekly loan installments from weekly milk payouts with passbook history.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-emerald-100 p-5 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xl mb-3">🔍</div>
+          <h3 data-i18n="feat3_title" class="font-extrabold text-base text-emerald-950">Instant Customer 360° Search</h3>
+          <p data-i18n="feat3_desc" class="text-xs text-slate-600 mt-1">Search by name, mobile, village, or Customer ID to inspect complete financial history without mixing records.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="hidden space-y-6">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="dashboardKpiGrid"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 data-i18n="recent_milk_title" class="font-extrabold text-base text-slate-800">Recent Daily Milk Entries</h2>
+            <button data-i18n="btn_add_entry" onclick="switchTab('milk-entry')" class="text-xs font-bold text-emerald-700 hover:underline">+ Add Entry →</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th data-i18n="th_date" class="py-2.5 px-3">Date</th>
+                  <th data-i18n="th_customer" class="py-2.5 px-3">Customer</th>
+                  <th data-i18n="th_morning" class="py-2.5 px-3">Morn (L / ₹)</th>
+                  <th data-i18n="th_evening" class="py-2.5 px-3">Eve (L / ₹)</th>
+                  <th data-i18n="th_total" class="py-2.5 px-3 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody id="dashRecentMilkBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
+          <h2 data-i18n="click_360_title" class="font-extrabold text-base text-slate-800">Click Customer for 360° Profile</h2>
+          <div id="dashLoanSummaryList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COMPLETE 360° CUSTOMER PROFILE -->
+    <section id="tab-profile" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl forest-gradient text-white font-extrabold text-xl flex items-center justify-center shadow-sm" id="profAvatar">RP</div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 id="profName" class="text-xl font-extrabold text-slate-900">Ramesh Patil</h2>
+                <span id="profIdBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">CUST-001</span>
+                <span id="profStatusBadge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">ACTIVE</span>
+              </div>
+              <p id="profContact" class="text-xs sm:text-sm text-slate-600 mt-1">📞 9876543210 • 📍 Pattihal KB • Milk: BUFFALO (₹40/L)</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 no-print">
+            <button data-i18n="btn_edit_cust" onclick="openEditCustomerModal()" class="admin-only px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold">✏️ Edit Customer</button>
+            <button data-i18n="btn_pdf" onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">📄 PDF Statement</button>
+            <button data-i18n="btn_whatsapp" onclick="shareProfileWhatsApp()" class="px-3.5 py-2 rounded-xl bg-green-600 text-white text-xs font-bold">📲 Share WhatsApp</button>
+          </div>
+        </div>
+
+        <!-- DATE FILTERS -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-emerald-50/60 p-3 rounded-xl border border-emerald-100 no-print">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span data-i18n="filter_period" class="text-xs font-extrabold text-emerald-950 mr-1">Filter Period:</span>
+            <button data-i18n="filter_all" onclick="setProfileFilter('ALL')" data-pfilter="ALL" class="pfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 text-white">All Time</button>
+            <button data-i18n="filter_today" onclick="setProfileFilter('TODAY')" data-pfilter="TODAY" class="pfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border">Today</button>
+            <button data-i18n="filter_week" onclick="setProfileFilter('WEEK')" data-pfilter="WEEK" class="pfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border">This Week</button>
+            <button data-i18n="filter_month" onclick="setProfileFilter('MONTH')" data-pfilter="MONTH" class="pfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border">This Month</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <input id="profFromDate" type="date" onchange="setProfileFilter('CUSTOM')" class="px-2.5 py-1.5 rounded-lg border bg-white font-semibold" />
+            <span>to</span>
+            <input id="profToDate" type="date" onchange="setProfileFilter('CUSTOM')" class="px-2.5 py-1.5 rounded-lg border bg-white font-semibold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" id="profSummaryCards"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex gap-2 overflow-x-auto border-b pb-3 no-print">
+          <button data-i18n="sub_daily" onclick="switchProfileSubTab('daily')" data-psub="daily" class="psub-btn px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-700 text-white whitespace-nowrap">🥛 Daily Morning & Evening Patti</button>
+          <button data-i18n="sub_weekly" onclick="switchProfileSubTab('weekly')" data-psub="weekly" class="psub-btn px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 whitespace-nowrap">📅 Weekly Settlements</button>
+          <button data-i18n="sub_monthly" onclick="switchProfileSubTab('monthly')" data-psub="monthly" class="psub-btn px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 whitespace-nowrap">🧾 Monthly Billing Summary</button>
+          <button data-i18n="sub_payments" onclick="switchProfileSubTab('payments')" data-psub="payments" class="psub-btn px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 whitespace-nowrap">💳 Payment History</button>
+          <button data-i18n="sub_loans" onclick="switchProfileSubTab('loans')" data-psub="loans" class="psub-btn px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 whitespace-nowrap">💰 Advance & Loan Passbook</button>
+        </div>
+
+        <div id="psub-daily" class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3 text-sky-800">Morning Litre</th>
+                <th class="py-2.5 px-3 text-sky-800">Morning Patti (₹)</th>
+                <th class="py-2.5 px-3 text-amber-800">Evening Litre</th>
+                <th class="py-2.5 px-3 text-amber-800">Evening Patti (₹)</th>
+                <th class="py-2.5 px-3">Total Litre</th>
+                <th class="py-2.5 px-3">Rate</th>
+                <th class="py-2.5 px-3 text-right">Total Amount</th>
+              </tr>
+            </thead>
+            <tbody id="profDailyBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div id="psub-weekly" class="hidden overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">Week Period</th>
+                <th class="py-2.5 px-3">Weekly Qty</th>
+                <th class="py-2.5 px-3">Milk Amount</th>
+                <th class="py-2.5 px-3">Loan Deducted</th>
+                <th class="py-2.5 px-3">Net Payable</th>
+                <th class="py-2.5 px-3">Status</th>
+              </tr>
+            </thead>
+            <tbody id="profWeeklyBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div id="psub-monthly" class="hidden space-y-3"></div>
+
+        <div id="psub-payments" class="hidden overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">Type</th>
+                <th class="py-2.5 px-3">Method</th>
+                <th class="py-2.5 px-3 text-right">Amount Paid</th>
+              </tr>
+            </thead>
+            <tbody id="profPaymentsBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div id="psub-loans" class="hidden overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">Description</th>
+                <th class="py-2.5 px-3 text-red-600">Debit (Advance +)</th>
+                <th class="py-2.5 px-3 text-emerald-700">Credit (Repaid -)</th>
+                <th class="py-2.5 px-3 text-right">Balance</th>
+              </tr>
+            </thead>
+            <tbody id="profLoansBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DAILY MILK ENTRY -->
+    <section id="tab-milk-entry" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm">
+        <h2 data-i18n="record_milk_title" class="text-lg font-extrabold text-slate-800 mb-4">Record Daily Milk Delivery</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+          <div>
+            <label data-i18n="lbl_date" class="block text-xs font-bold text-slate-600 mb-1">Delivery Date</label>
+            <input id="entryDate" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+          </div>
+          <div class="lg:col-span-2">
+            <label data-i18n="lbl_customer" class="block text-xs font-bold text-slate-600 mb-1">Customer</label>
+            <select id="entryCustomer" onchange="onMilkCustomerChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold"></select>
+          </div>
+          <div>
+            <label data-i18n="lbl_morning" class="block text-xs font-bold text-slate-600 mb-1">Morning (Litres)</label>
+            <input id="entryMorning" type="number" step="0.1" min="0" value="1.5" oninput="recalcMilkPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label data-i18n="lbl_evening" class="block text-xs font-bold text-slate-600 mb-1">Evening (Litres)</label>
+            <input id="entryEvening" type="number" step="0.1" min="0" value="1.0" oninput="recalcMilkPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label data-i18n="lbl_rate" class="block text-xs font-bold text-slate-600 mb-1">Rate (₹/Litre)</label>
+            <input id="entryRate" type="number" step="0.5" min="1" value="40" oninput="recalcMilkPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-amber-50/50" />
+          </div>
+        </div>
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900"><span data-i18n="lbl_morn_patti">Morning Patti</span>: <b id="prevMornPatti">₹60.00</b></span>
+            <span class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900"><span data-i18n="lbl_eve_patti">Evening Patti</span>: <b id="prevEvePatti">₹40.00</b></span>
+            <span class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900"><span data-i18n="th_total">Total</span>: <b id="previewTotalQty">2.50 L</b> • <b id="previewTotalAmt">₹100.00</b></span>
+          </div>
+          <button data-i18n="btn_save_milk" onclick="saveMilkEntry()" class="px-6 py-3 rounded-xl forest-gradient text-white text-sm font-extrabold shadow-sm">
+            ✓ Save Milk Entry
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th class="py-2.5 px-3">Date</th>
+              <th class="py-2.5 px-3">Customer</th>
+              <th class="py-2.5 px-3">Morning (L / Patti)</th>
+              <th class="py-2.5 px-3">Evening (L / Patti)</th>
+              <th class="py-2.5 px-3">Total Qty</th>
+              <th class="py-2.5 px-3 text-right">Total Amount</th>
+            </tr>
+          </thead>
+          <tbody id="allMilkEntriesBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: ALL CUSTOMERS -->
+    <section id="tab-customers" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h2 data-i18n="reg_cust_title" class="text-lg font-extrabold">Registered Customers (Click any card for 360° Profile)</h2>
+          <button data-i18n="btn_add_cust" onclick="openCustomerModal()" class="admin-only px-4 py-2 rounded-xl forest-gradient text-white text-xs font-extrabold">+ Add Customer</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="customerCardsGrid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ADVANCES & LOANS -->
+    <section id="tab-loans" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 data-i18n="loan_ledger_title" class="text-lg font-extrabold">Advance & Loan Passbook Ledger</h2>
+          <div class="flex gap-2">
+            <select id="loanPassbookCustomerSelect" onchange="renderAll()" class="px-3.5 py-2 rounded-xl border text-xs font-bold"></select>
+            <button data-i18n="btn_give_advance" onclick="openAdvanceModal()" class="admin-only px-3.5 py-2 rounded-xl gold-gradient text-white text-xs font-extrabold">+ Give Advance</button>
+            <button data-i18n="btn_manual_repay" onclick="openManualRepayModal()" class="admin-only px-3.5 py-2 rounded-xl bg-sky-700 text-white text-xs font-extrabold">+ Manual Repayment</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">Description</th>
+                <th class="py-2.5 px-3 text-red-600">Debit (+)</th>
+                <th class="py-2.5 px-3 text-emerald-700">Credit (-)</th>
+                <th class="py-2.5 px-3 text-right">Balance</th>
+              </tr>
+            </thead>
+            <tbody id="loanLedgerTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: WEEKLY SETTLEMENTS -->
+    <section id="tab-settlements" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 data-i18n="weekly_settle_title" class="text-lg font-extrabold">Weekly Settlement & Automatic Loan Deduction</h2>
+            <p class="text-xs text-slate-500">Net Payable = Weekly Milk Amount − Actual Loan Deduction</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="settleStart" type="date" class="px-3 py-2 rounded-xl border text-xs font-bold" />
+            <input id="settleEnd" type="date" class="px-3 py-2 rounded-xl border text-xs font-bold" />
+            <button data-i18n="btn_calc_week" onclick="calculateAllWeeklySettlements()" class="admin-only px-4 py-2 rounded-xl forest-gradient text-white text-xs font-extrabold">⚡ Calculate Week</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="py-2.5 px-3">Customer</th>
+                <th class="py-2.5 px-3">Week</th>
+                <th class="py-2.5 px-3">Milk Amt</th>
+                <th class="py-2.5 px-3">Loan Ded.</th>
+                <th class="py-2.5 px-3">Net Payable</th>
+                <th class="py-2.5 px-3">Rem. Loan</th>
+                <th class="py-2.5 px-3">Action</th>
+              </tr>
+            </thead>
+            <tbody id="settlementsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODALS -->
+  <div id="advanceModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-3">
+      <h3 class="text-lg font-extrabold">Give Advance to Customer</h3>
+      <select id="advCustomer" class="w-full px-3 py-2 rounded-xl border text-sm font-semibold"></select>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="advDate" type="date" class="px-3 py-2 rounded-xl border text-sm" />
+        <input id="advAmount" type="number" value="5000" placeholder="Amount ₹" class="px-3 py-2 rounded-xl border text-sm font-bold" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="advWeeklyDed" type="number" value="500" placeholder="Weekly Ded ₹" class="px-3 py-2 rounded-xl border text-sm font-bold" />
+        <input id="advReason" type="text" placeholder="Reason" class="px-3 py-2 rounded-xl border text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('advanceModal')" class="px-4 py-2 rounded-xl border text-xs font-bold">Cancel</button>
+        <button onclick="saveAdvance()" class="px-4 py-2 rounded-xl gold-gradient text-white text-xs font-extrabold">Save Advance</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="repayModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-3">
+      <h3 class="text-lg font-extrabold">Manual Loan Repayment</h3>
+      <select id="repCustomer" class="w-full px-3 py-2 rounded-xl border text-sm font-semibold"></select>
+      <input id="repAmount" type="number" value="1000" class="w-full px-3 py-2 rounded-xl border text-sm font-bold" />
+      <input id="repRemarks" type="text" placeholder="Cash / UPI Reference" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('repayModal')" class="px-4 py-2 rounded-xl border text-xs font-bold">Cancel</button>
+        <button onclick="saveManualRepayment()" class="px-4 py-2 rounded-xl bg-sky-700 text-white text-xs font-extrabold">Save Repayment</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="customerModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-3">
+      <h3 id="custModalTitle" class="text-lg font-extrabold">Register New Customer</h3>
+      <input type="hidden" id="editCustId" />
+      <input id="custName" type="text" placeholder="Customer Name *" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <input id="custMobile" type="text" placeholder="Mobile Number *" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <input id="custVillage" type="text" placeholder="Village / Address *" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <div class="grid grid-cols-2 gap-2">
+        <select id="custMilkType" class="px-3 py-2 rounded-xl border text-sm">
+          <option value="BUFFALO">Buffalo Milk</option>
+          <option value="COW">Cow Milk</option>
+        </select>
+        <input id="custRate" type="number" value="40" placeholder="Rate ₹/L" class="px-3 py-2 rounded-xl border text-sm font-bold" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('customerModal')" class="px-4 py-2 rounded-xl border text-xs font-bold">Cancel</button>
+        <button onclick="saveCustomer()" class="px-4 py-2 rounded-xl forest-gradient text-white text-xs font-extrabold">Save Customer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_KEY = 'smart_milk_diary_v3';
+
+    const TRANSLATIONS = {
+      en: {
+        app_title: 'Smart Milk Diary',
+        app_tagline: 'Traditional Dairy Business, Digital Future',
+        search_placeholder: 'Search Customer Name, Mobile, Village or ID...',
+        nav_home: '🏡 Home',
+        nav_dashboard: '📊 Dashboard',
+        nav_profile: '👤 Customer 360° Profile',
+        nav_milk: '🥛 Daily Milk Entry',
+        nav_customers: '👥 All Customers',
+        nav_loans: '💰 Advances & Loans',
+        nav_settlements: '📅 Weekly Settlements',
+        btn_give_advance: '+ Give Advance',
+        btn_go_dashboard: 'Go to Dashboard →',
+        btn_reg_customer: '+ Register Customer',
+        hero_badge: '🌿 Pure Village Dairy Management',
+        hero_welcome: 'Welcome to Smart Milk Diary',
+        hero_desc: 'Replace handwritten village milk notebooks with an accurate, transparent digital dairy system—tracking Morning & Evening litres, customer advances, automatic weekly loan deductions, and instant WhatsApp statements.',
+        farm_name: 'Shree Basaveshwar Dairy Farm',
+        farm_sub: 'Morning & Evening Collection • Automatic Loan Ledger • Zero Calculation Errors',
+        feat1_title: 'Morning & Evening Patti',
+        feat1_desc: 'Separate Morning Litre, Morning Patti, Evening Litre, and Evening Patti tracking with locked historical rates.',
+        feat2_title: 'Weekly Loan Auto-Deduction',
+        feat2_desc: 'Automatically deducts configured weekly loan installments from weekly milk payouts with passbook history.',
+        feat3_title: 'Instant Customer 360° Search',
+        feat3_desc: 'Search by name, mobile, village, or Customer ID to inspect complete financial history without mixing records.',
+        kpi_customers: 'Total Customers',
+        kpi_milk_qty: 'Total Milk Collected',
+        kpi_milk_amt: 'Total Milk Amount',
+        kpi_loans: 'Outstanding Loans',
+        recent_milk_title: 'Recent Daily Milk Entries',
+        btn_add_entry: '+ Add Entry →',
+        click_360_title: 'Click Customer for 360° Profile',
+        th_date: 'Date',
+        th_customer: 'Customer',
+        th_morning: 'Morn (L / ₹)',
+        th_evening: 'Eve (L / ₹)',
+        th_total: 'Total',
+        btn_edit_cust: '✏️ Edit Customer',
+        btn_pdf: '📄 PDF Statement',
+        btn_whatsapp: '📲 Share WhatsApp',
+        filter_period: 'Filter Period:',
+        filter_all: 'All Time',
+        filter_today: 'Today',
+        filter_week: 'This Week',
+        filter_month: 'This Month',
+        sub_daily: '🥛 Daily Morning & Evening Patti',
+        sub_weekly: '📅 Weekly Settlements',
+        sub_monthly: '🧾 Monthly Billing Summary',
+        sub_payments: '💳 Payment History',
+        sub_loans: '💰 Advance & Loan Passbook',
+        record_milk_title: 'Record Daily Milk Delivery',
+        lbl_date: 'Delivery Date',
+        lbl_customer: 'Customer',
+        lbl_morning: 'Morning (Litres)',
+        lbl_evening: 'Evening (Litres)',
+        lbl_rate: 'Rate (₹/Litre)',
+        lbl_morn_patti: 'Morning Patti',
+        lbl_eve_patti: 'Evening Patti',
+        btn_save_milk: '✓ Save Milk Entry',
+        reg_cust_title: 'Registered Customers (Click any card for 360° Profile)',
+        btn_add_cust: '+ Add Customer',
+        loan_ledger_title: 'Advance & Loan Passbook Ledger',
+        btn_manual_repay: '+ Manual Repayment',
+        weekly_settle_title: 'Weekly Settlement & Automatic Loan Deduction',
+        btn_calc_week: '⚡ Calculate Week',
+        prof_morn_milk: 'Morning Milk',
+        prof_eve_milk: 'Evening Milk',
+        prof_tot_qty: 'Total Milk Qty',
+        prof_tot_amt: 'Total Milk Amt',
+        prof_orig_adv: 'Original Advance',
+        prof_loan_bal: 'Loan Balance',
+        prof_pend_bal: 'Pending Milk Bal'
+      },
+      kn: {
+        app_title: 'ಸ್ಮಾರ್ಟ್ ಹಾಲಿನ ಡೈರಿ',
+        app_tagline: 'ಸಾಂಪ್ರದಾಯಿಕ ಹೈನುಗಾರಿಕೆ, ಡಿಜಿಟಲ್ ಭವಿಷ್ಯ',
+        search_placeholder: 'ಗ್ರಾಹಕರ ಹೆಸರು, ಮೊಬೈಲ್, ಗ್ರಾಮ ಅಥವಾ ID ಹುಡುಕಿ...',
+        nav_home: '🏡 ಮುಖಪುಟ',
+        nav_dashboard: '📊 ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+        nav_profile: '👤 ಗ್ರಾಹಕರ 360° ವಿವರ',
+        nav_milk: '🥛 ದಿನದ ಹಾಲಿನ ಎಂಟ್ರಿ',
+        nav_customers: '👥 ಎಲ್ಲಾ ಗ್ರಾಹಕರು',
+        nav_loans: '💰 ಮುಂಗಡ ಮತ್ತು ಸಾಲ',
+        nav_settlements: '📅 ವಾರದ ಲೆಕ್ಕಾಚಾರ',
+        btn_give_advance: '+ ಮುಂಗಡ ನೀಡಿ',
+        btn_go_dashboard: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ತೆರೆಯಿರಿ →',
+        btn_reg_customer: '+ ಹೊಸ ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿ',
+        hero_badge: '🌿 ಗ್ರಾಮೀಣ ಡೈರಿ ನಿರ್ವಹಣೆ',
+        hero_welcome: 'ಸ್ಮಾರ್ಟ್ ಹಾಲಿನ ಡೈರಿಗೆ ಸ್ವಾಗತ',
+        hero_desc: 'ಹಳೆಯ ಕೈಬರಹದ ಹಾಲಿನ ಪುಸ್ತಕದ ಬದಲಾಗಿ ನಿಖರವಾದ ಡಿಜಿಟಲ್ ವ್ಯವಸ್ಥೆ—ಬೆಳಿಗ್ಗೆ ಮತ್ತು ಸಂಜೆಯ ಹಾಲಿನ ಲೀಟರ್, ಗ್ರಾಹಕರ ಮುಂಗಡ ಸಾಲ, ವಾರದ ಸ್ವಯಂಚಾಲಿತ ಸಾಲ ಕಡಿತ ಮತ್ತು ತಕ್ಷಣದ WhatsApp ರಶೀದಿ ಪಡೆಯಿರಿ.',
+        farm_name: 'ಶ್ರೀ ಬಸವೇಶ್ವರ ಡೈರಿ ಫಾರ್ಮ್',
+        farm_sub: 'ಬೆಳಿಗ್ಗೆ ಮತ್ತು ಸಂಜೆ ಹಾಲು ಸಂಗ್ರಹ • ಸ್ವಯಂಚಾಲಿತ ಸಾಲದ ಲೆಕ್ಕ • ಶೂನ್ಯ ಲೆಕ್ಕಾಚಾರ ದೋಷ',
+        feat1_title: 'ಬೆಳಿಗ್ಗೆ ಮತ್ತು ಸಂಜೆ ಪಟ್ಟಿ',
+        feat1_desc: 'ಬೆಳಗಿನ ಲೀಟರ್, ಬೆಳಗಿನ ಪಟ್ಟಿ, ಸಂಜೆಯ ಲೀಟರ್ ಮತ್ತು ಸಂಜೆಯ ಪಟ್ಟಿಯ ಪ್ರತ್ಯೇಕ ನಿಖರ ಲೆಕ್ಕಾಚಾರ.',
+        feat2_title: 'ವಾರದ ಸಾಲದ ಸ್ವಯಂ ಕಡಿತ',
+        feat2_desc: 'ಪ್ರತಿ ವಾರದ ಹಾಲಿನ ಬಿಲ್‌ನಿಂದ ನಿಗದಿತ ಸಾಲದ ಕಂತನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕಡಿತಗೊಳಿಸುತ್ತದೆ.',
+        feat3_title: 'ಗ್ರಾಹಕರ 360° ತಕ್ಷಣದ ಹುಡುಕಾಟ',
+        feat3_desc: 'ಹೆಸರು, ಮೊಬೈಲ್, ಗ್ರಾಮ ಅಥವಾ ಗ್ರಾಹಕ ID ಮೂಲಕ ಹುಡುಕಿ ಸಂಪೂರ್ಣ ವಹಿವಾಟು ವೀಕ್ಷಿಸಿ.',
+        kpi_customers: 'ಒಟ್ಟು ಗ್ರಾಹಕರು',
+        kpi_milk_qty: 'ಒಟ್ಟು ಸಂಗ್ರಹಿಸಿದ ಹಾಲು',
+        kpi_milk_amt: 'ಒಟ್ಟು ಹಾಲಿನ ಮೊತ್ತ',
+        kpi_loans: 'ಬಾಕಿ ಇರುವ ಸಾಲ',
+        recent_milk_title: 'ಇತ್ತೀಚಿನ ದಿನದ ಹಾಲಿನ ಎಂಟ್ರಿಗಳು',
+        btn_add_entry: '+ ಎಂಟ್ರಿ ಸೇರಿಸಿ →',
+        click_360_title: '360° ವಿವರಕ್ಕಾಗಿ ಗ್ರಾಹಕರನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+        th_date: 'ದಿನಾಂಕ',
+        th_customer: 'ಗ್ರಾಹಕರು',
+        th_morning: 'ಬೆಳಿಗ್ಗೆ (L / ₹)',
+        th_evening: 'ಸಂಜೆ (L / ₹)',
+        th_total: 'ಒಟ್ಟು',
+        btn_edit_cust: '✏️ ಮಾಹಿತಿ ತಿದ್ದುಪಡಿ',
+        btn_pdf: '📄 PDF ಸ್ಟೇಟ್‌ಮೆಂಟ್',
+        btn_whatsapp: '📲 WhatsApp ಕಳುಹಿಸಿ',
+        filter_period: 'ಅವಧಿ ಆಯ್ಕೆ:',
+        filter_all: 'ಎಲ್ಲಾ ದಿನಗಳು',
+        filter_today: 'ಇಂದು',
+        filter_week: 'ಈ ವಾರ',
+        filter_month: 'ಈ ತಿಂಗಳು',
+        sub_daily: '🥛 ದಿನದ ಬೆಳಿಗ್ಗೆ ಮತ್ತು ಸಂಜೆ ಪಟ್ಟಿ',
+        sub_weekly: '📅 ವಾರದ ಲೆಕ್ಕಾಚಾರ',
+        sub_monthly: '🧾 ತಿಂಗಳ ಬಿಲ್ ಸಾರಾಂಶ',
+        sub_payments: '💳 ಪಾವತಿ ಇತಿಹಾಸ',
+        sub_loans: '💰 ಮುಂಗಡ ಮತ್ತು ಸಾಲದ ಪಾಸ್‌ಬುಕ್',
+        record_milk_title: 'ದಿನದ ಹಾಲಿನ ವಿವರ ದಾಖಲಿಸಿ',
+        lbl_date: 'ದಿನಾಂಕ',
+        lbl_customer: 'ಗ್ರಾಹಕರು',
+        lbl_morning: 'ಬೆಳಿಗ್ಗೆ (ಲೀಟರ್)',
+        lbl_evening: 'ಸಂಜೆ (ಲೀಟರ್)',
+        lbl_rate: 'ದರ (₹/ಲೀಟರ್)',
+        lbl_morn_patti: 'ಬೆಳಗಿನ ಪಟ್ಟಿ',
+        lbl_eve_patti: 'ಸಂಜೆಯ ಪಟ್ಟಿ',
+        btn_save_milk: '✓ ಹಾಲಿನ ಎಂಟ್ರಿ ಸೇವ್ ಮಾಡಿ',
+        reg_cust_title: 'ನೋಂದಾಯಿತ ಗ್ರಾಹಕರು (360° ವಿವರಕ್ಕಾಗಿ ಕ್ಲಿಕ್ ಮಾಡಿ)',
+        btn_add_cust: '+ ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿ',
+        loan_ledger_title: 'ಮುಂಗಡ ಮತ್ತು ಸಾಲದ ಪಾಸ್‌ಬುಕ್ ಲೆಡ್ಜರ್',
+        btn_manual_repay: '+ ನೇರ ಸಾಲ ಮರುಪಾವತಿ',
+        weekly_settle_title: 'ವಾರದ ಲೆಕ್ಕಾಚಾರ ಮತ್ತು ಸ್ವಯಂ ಸಾಲ ಕಡಿತ',
+        btn_calc_week: '⚡ ವಾರದ ಲೆಕ್ಕ ಮಾಡಿ',
+        prof_morn_milk: 'ಬೆಳಗಿನ ಹಾಲು',
+        prof_eve_milk: 'ಸಂಜೆಯ ಹಾಲು',
+        prof_tot_qty: 'ಒಟ್ಟು ಹಾಲು',
+        prof_tot_amt: 'ಒಟ್ಟು ಹಾಲಿನ ಮೊತ್ತ',
+        prof_orig_adv: 'ಪಡೆದ ಮುಂಗಡ',
+        prof_loan_bal: 'ಬಾಕಿ ಸಾಲ',
+        prof_pend_bal: 'ಬಾಕಿ ಹಾಲಿನ ಹಣ'
+      }
+    };
+
+    let currentLang = localStorage.getItem('smd_lang') || 'en';
+
+    function t(key) {
+      return (TRANSLATIONS[currentLang] && TRANSLATIONS[currentLang][key]) || TRANSLATIONS.en[key] || key;
+    }
+
+    function switchLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem('smd_lang', lang);
+      document.getElementById('langSwitcher').value = lang;
+      document.getElementById('globalCustomerSearch').placeholder = t('search_placeholder');
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+      renderAll();
+    }
+
+    function getSeedData() {
+      return {
+        customers: [
+          { id: 'CUST-001', name: 'Ramesh Patil', mobile: '9876543210', village: 'Pattihal KB', milkType: 'BUFFALO', rate: 40, status: 'ACTIVE' },
+          { id: 'CUST-002', name: 'Suresh Kulkarni', mobile: '9876501122', village: 'Bailhongal', milkType: 'COW', rate: 38, status: 'ACTIVE' },
+          { id: 'CUST-003', name: 'Mahadev Naik', mobile: '9845012345', village: 'Kittur', milkType: 'BUFFALO', rate: 42, status: 'ACTIVE' },
+          { id: 'CUST-004', name: 'Ramesh Patil', mobile: '9123456780', village: 'Anigol', milkType: 'COW', rate: 38, status: 'ACTIVE' }
+        ],
+        milkEntries: [
+          { id: 1, date: '2026-12-01', customerId: 'CUST-001', morning: 2.5, evening: 2.5, rate: 40, settledId: null },
+          { id: 2, date: '2026-12-02', customerId: 'CUST-001', morning: 2.5, evening: 2.5, rate: 40, settledId: null },
+          { id: 3, date: '2026-12-03', customerId: 'CUST-001', morning: 2.5, evening: 2.5, rate: 40, settledId: null },
+          { id: 4, date: '2026-12-04', customerId: 'CUST-001', morning: 2.5, evening: 2.5, rate: 40, settledId: null },
+          { id: 5, date: '2026-12-05', customerId: 'CUST-001', morning: 2.5, evening: 2.5, rate: 40, settledId: null },
+          { id: 6, date: '2026-12-06', customerId: 'CUST-001', morning: 2.5, evening: 2.5, rate: 40, settledId: null },
+          { id: 7, date: '2026-12-07', customerId: 'CUST-001', morning: 2.5, evening: 2.5, rate: 40, settledId: null },
+          { id: 8, date: '2026-12-07', customerId: 'CUST-002', morning: 2.0, evening: 1.5, rate: 38, settledId: null },
+          { id: 9, date: '2026-12-08', customerId: 'CUST-004', morning: 1.5, evening: 1.0, rate: 38, settledId: null }
+        ],
+        loanAccounts: {
+          'CUST-001': { totalAdvance: 5000, totalRepaid: 0, balance: 5000, weeklyDeduction: 500, status: 'ACTIVE' },
+          'CUST-002': { totalAdvance: 0, totalRepaid: 0, balance: 0, weeklyDeduction: 0, status: 'NO_LOAN' },
+          'CUST-003': { totalAdvance: 2000, totalRepaid: 500, balance: 1500, weeklyDeduction: 300, status: 'ACTIVE' },
+          'CUST-004': { totalAdvance: 1000, totalRepaid: 0, balance: 1000, weeklyDeduction: 250, status: 'ACTIVE' }
+        },
+        loanTransactions: [
+          { id: 101, customerId: 'CUST-001', date: '2026-12-01', desc: 'Advance Taken (Cattle Feed)', debit: 5000, credit: 0, balance: 5000 },
+          { id: 102, customerId: 'CUST-003', date: '2026-11-20', desc: 'Advance Taken', debit: 2000, credit: 0, balance: 2000 },
+          { id: 103, customerId: 'CUST-003', date: '2026-11-28', desc: 'Manual Cash Repayment', debit: 0, credit: 500, balance: 1500 },
+          { id: 104, customerId: 'CUST-004', date: '2026-12-05', desc: 'Advance Taken (Anigol)', debit: 1000, credit: 0, balance: 1000 }
+        ],
+        settlements: [],
+        payments: [
+          { id: 501, customerId: 'CUST-001', date: '2026-11-30', type: 'Weekly Milk Payment', method: 'UPI', amount: 1100 }
+        ]
+      };
+    }
+
+    let db = JSON.parse(localStorage.getItem(DB_KEY)) || getSeedData();
+    let selectedProfileCustomerId = 'CUST-001';
+    let profileDateFilter = 'ALL';
+
+    function saveDB() {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+    }
+
+    function getCustomer(id) {
+      return db.customers.find(c => c.id === id) || db.customers[0];
+    }
+
+    function switchRole(role) {
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', role !== 'ADMIN'));
+    }
+
+    function switchTab(tab) {
+      ['home', 'dashboard', 'profile', 'milk-entry', 'customers', 'loans', 'settlements'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.classList.toggle('bg-emerald-700', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('text-slate-600', !active);
+      });
+    }
+
+    function handleQuickSearch(query) {
+      const q = (query || '').trim().toLowerCase();
+      const dropdown = document.getElementById('quickSearchDropdown');
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+
+      if (!q) {
+        dropdown.classList.add('hidden');
+        return;
+      }
+
+      const matches = db.customers.filter(c =>
+        c.name.toLowerCase().includes(q) ||
+        c.mobile.includes(q) ||
+        c.id.toLowerCase().includes(q) ||
+        c.village.toLowerCase().includes(q)
+      );
+
+      if (!matches.length) {
+        dropdown.innerHTML = `<div class="p-3.5 text-xs text-slate-500">No matching customer found for "${query}".</div>`;
+      } else {
+        dropdown.innerHTML = matches.map(c => {
+          const loan = db.loanAccounts[c.id] || { balance: 0 };
+          return `<div onclick="openCustomerProfile('${c.id}')" class="p-3 hover:bg-emerald-50 cursor-pointer flex items-center justify-between gap-2 transition">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">${c.id}</span>
+                <span class="font-extrabold text-sm text-slate-900">${c.name}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">📞 ${c.mobile} • 📍 ${c.village} • ₹${c.rate}/L</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] text-slate-400">${t('prof_loan_bal')}</p>
+              <p class="text-xs font-extrabold ${loan.balance > 0 ? 'text-red-600' : 'text-emerald-700'}">₹${loan.balance}</p>
+            </div>
+          </div>`;
+        }).join('');
+      }
+      dropdown.classList.remove('hidden');
+    }
+
+    function clearQuickSearch() {
+      document.getElementById('globalCustomerSearch').value = '';
+      document.getElementById('quickSearchDropdown').classList.add('hidden');
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+    }
+
+    function openCustomerProfile(customerId) {
+      selectedProfileCustomerId = customerId;
+      clearQuickSearch();
+      switchTab('profile');
+      renderCustomerProfile();
+    }
+
+    function setProfileFilter(mode) {
+      profileDateFilter = mode;
+      document.querySelectorAll('.pfilter-btn').forEach(b => {
+        const active = b.dataset.pfilter === mode;
+        b.classList.toggle('bg-emerald-700', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('bg-white', !active);
+        b.classList.toggle('text-slate-700', !active);
+      });
+      renderCustomerProfile();
+    }
+
+    function switchProfileSubTab(sub) {
+      ['daily', 'weekly', 'monthly', 'payments', 'loans'].forEach(s => {
+        document.getElementById(`psub-${s}`).classList.toggle('hidden', s !== sub);
+      });
+      document.querySelectorAll('.psub-btn').forEach(b => {
+        const active = b.dataset.psub === sub;
+        b.classList.toggle('bg-emerald-700', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('bg-slate-100', !active);
+        b.classList.toggle('text-slate-700', !active);
+      });
+    }
+
+    function filterEntriesByPeriod(entries) {
+      const refToday = '2026-12-08';
+      if (profileDateFilter === 'TODAY') return entries.filter(e => e.date === refToday);
+      if (profileDateFilter === 'WEEK') return entries.filter(e => e.date >= '2026-12-01' && e.date <= '2026-12-08');
+      if (profileDateFilter === 'MONTH') return entries.filter(e => e.date.startsWith('2026-12'));
+      if (profileDateFilter === 'CUSTOM') {
+        const f = document.getElementById('profFromDate').value;
+        const t = document.getElementById('profToDate').value;
+        return entries.filter(e => (!f || e.date >= f) && (!t || e.date <= t));
+      }
+      return entries;
+    }
+
+    function renderCustomerProfile() {
+      const c = getCustomer(selectedProfileCustomerId);
+      const initials = c.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      document.getElementById('profAvatar').textContent = initials;
+      document.getElementById('profName').textContent = c.name;
+      document.getElementById('profIdBadge').textContent = c.id;
+      document.getElementById('profStatusBadge').textContent = c.status;
+      document.getElementById('profContact').textContent = `📞 ${c.mobile} • 📍 ${c.village} • ${c.milkType} (₹${c.rate}/L)`;
+
+      const allMilk = db.milkEntries.filter(e => e.customerId === c.id);
+      const filteredMilk = filterEntriesByPeriod(allMilk);
+      const loanAcc = db.loanAccounts[c.id] || { totalAdvance: 0, totalRepaid: 0, balance: 0, weeklyDeduction: 0 };
+      const custSettlements = db.settlements.filter(s => s.customerId === c.id);
+      const custPayments = db.payments.filter(p => p.customerId === c.id);
+      const custLoanTxns = db.loanTransactions.filter(t => t.customerId === c.id);
+
+      const totMornL = filteredMilk.reduce((s, e) => s + e.morning, 0);
+      const totEveL = filteredMilk.reduce((s, e) => s + e.evening, 0);
+      const totL = totMornL + totEveL;
+      const totMilkAmt = filteredMilk.reduce((s, e) => s + (e.morning + e.evening) * e.rate, 0);
+      const paidAmt = custPayments.reduce((s, p) => s + p.amount, 0) +
+        custSettlements.filter(s => s.status === 'PAID').reduce((s, x) => s + x.netPayable, 0);
+      const pendingMilkBal = Math.max(0, totMilkAmt - paidAmt - loanAcc.totalRepaid);
+
+      const cards = [
+        { label: t('prof_morn_milk'), val: `${totMornL.toFixed(1)} L` },
+        { label: t('prof_eve_milk'), val: `${totEveL.toFixed(1)} L` },
+        { label: t('prof_tot_qty'), val: `${totL.toFixed(1)} L` },
+        { label: t('prof_tot_amt'), val: `₹${totMilkAmt.toFixed(0)}` },
+        { label: t('prof_orig_adv'), val: `₹${loanAcc.totalAdvance.toFixed(0)}` },
+        { label: t('prof_loan_bal'), val: `₹${loanAcc.balance.toFixed(0)}`, danger: loanAcc.balance > 0 },
+        { label: t('prof_pend_bal'), val: `₹${pendingMilkBal.toFixed(0)}` }
+      ];
+
+      document.getElementById('profSummaryCards').innerHTML = cards.map(k => `
+        <div class="p-3 rounded-xl border ${k.danger ? 'bg-red-50 border-red-200' : 'bg-slate-50 border-slate-200'}">
+          <p class="text-[11px] font-semibold text-slate-500">${k.label}</p>
+          <p class="text-base font-extrabold mt-0.5 ${k.danger ? 'text-red-600' : 'text-slate-900'}">${k.val}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('profDailyBody').innerHTML = filteredMilk.map(e => {
+        const mPatti = e.morning * e.rate;
+        const ePatti = e.evening * e.rate;
+        const tQty = e.morning + e.evening;
+        return `<tr>
+          <td class="py-2.5 px-3 font-semibold">${e.date}</td>
+          <td class="py-2.5 px-3 text-sky-900 font-bold">${e.morning.toFixed(2)} L</td>
+          <td class="py-2.5 px-3 text-sky-900">₹${mPatti.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-amber-900 font-bold">${e.evening.toFixed(2)} L</td>
+          <td class="py-2.5 px-3 text-amber-900">₹${ePatti.toFixed(2)}</td>
+          <td class="py-2.5 px-3 font-extrabold">${tQty.toFixed(2)} L</td>
+          <td class="py-2.5 px-3">₹${e.rate}</td>
+          <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700">₹${(mPatti + ePatti).toFixed(2)}</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="8" class="py-4 text-center text-xs text-slate-500">No milk records in selected date range.</td></tr>`;
+
+      document.getElementById('profWeeklyBody').innerHTML = custSettlements.map(s => `
+        <tr>
+          <td class="py-2.5 px-3">${s.start} to ${s.end}</td>
+          <td class="py-2.5 px-3">${s.totalQty.toFixed(1)} L</td>
+          <td class="py-2.5 px-3 font-bold">₹${s.totalMilkAmt.toFixed(0)}</td>
+          <td class="py-2.5 px-3 text-red-600 font-bold">-₹${s.actualDed.toFixed(0)}</td>
+          <td class="py-2.5 px-3 text-emerald-700 font-extrabold">₹${s.netPayable.toFixed(0)}</td>
+          <td class="py-2.5 px-3 font-bold">${s.status}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-500">No weekly settlements yet.</td></tr>`;
+
+      document.getElementById('profPaymentsBody').innerHTML = custPayments.map(p => `
+        <tr>
+          <td class="py-2.5 px-3">${p.date}</td>
+          <td class="py-2.5 px-3 font-semibold">${p.type}</td>
+          <td class="py-2.5 px-3">${p.method}</td>
+          <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700">₹${p.amount.toFixed(2)}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="4" class="py-4 text-center text-xs text-slate-500">No payment entries yet.</td></tr>`;
+
+      document.getElementById('profLoansBody').innerHTML = custLoanTxns.map(t => `
+        <tr>
+          <td class="py-2.5 px-3">${t.date}</td>
+          <td class="py-2.5 px-3 font-semibold">${t.desc}</td>
+          <td class="py-2.5 px-3 text-red-600 font-bold">${t.debit > 0 ? '₹' + t.debit : '-'}</td>
+          <td class="py-2.5 px-3 text-emerald-700 font-bold">${t.credit > 0 ? '₹' + t.credit : '-'}</td>
+          <td class="py-2.5 px-3 text-right font-extrabold">₹${t.balance}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="5" class="py-4 text-center text-xs text-slate-500">No loan transactions.</td></tr>`;
+    }
+
+    function shareProfileWhatsApp() {
+      const c = getCustomer(selectedProfileCustomerId);
+      const loan = db.loanAccounts[c.id] || { balance: 0 };
+      const text = currentLang === 'kn'
+        ? `*ಶ್ರೀ ಬಸವೇಶ್ವರ ಡೈರಿ ಫಾರ್ಮ್*\nಗ್ರಾಹಕರು: ${c.name} (${c.id})\nಗ್ರಾಮ: ${c.village}\nಬಾಕಿ ಸಾಲದ ಮೊತ್ತ: ₹${loan.balance}\nಧನ್ಯವಾದಗಳು!`
+        : `*Shree Basaveshwar Dairy Farm*\nCustomer: ${c.name} (${c.id})\nVillage: ${c.village}\nOutstanding Loan Balance: ₹${loan.balance}\nThank you!`;
+      window.open(`https://wa.me/91${c.mobile}?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    function populateDropdowns() {
+      const opts = db.customers.map(c => `<option value="${c.id}">${c.id} – ${c.name} (${c.village})</option>`).join('');
+      ['entryCustomer', 'loanPassbookCustomerSelect', 'advCustomer', 'repCustomer'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          const prev = el.value;
+          el.innerHTML = opts;
+          if (prev) el.value = prev;
+        }
+      });
+    }
+
+    function onMilkCustomerChange() {
+      const c = getCustomer(document.getElementById('entryCustomer').value);
+      document.getElementById('entryRate').value = c.rate;
+      recalcMilkPreview();
+    }
+
+    function recalcMilkPreview() {
+      const m = parseFloat(document.getElementById('entryMorning').value) || 0;
+      const e = parseFloat(document.getElementById('entryEvening').value) || 0;
+      const r = parseFloat(document.getElementById('entryRate').value) || 0;
+      document.getElementById('prevMornPatti').textContent = `₹${(m * r).toFixed(2)}`;
+      document.getElementById('prevEvePatti').textContent = `₹${(e * r).toFixed(2)}`;
+      document.getElementById('previewTotalQty').textContent = `${(m + e).toFixed(2)} L`;
+      document.getElementById('previewTotalAmt').textContent = `₹${((m + e) * r).toFixed(2)}`;
+    }
+
+    function saveMilkEntry() {
+      const date = document.getElementById('entryDate').value;
+      const customerId = document.getElementById('entryCustomer').value;
+      const morning = parseFloat(document.getElementById('entryMorning').value) || 0;
+      const evening = parseFloat(document.getElementById('entryEvening').value) || 0;
+      const rate = parseFloat(document.getElementById('entryRate').value) || 0;
+      if (db.milkEntries.some(x => x.date === date && x.customerId === customerId)) {
+        return alert(currentLang === 'kn' ? 'ಈ ದಿನಾಂಕಕ್ಕೆ ಈಗಾಗಲೇ ಎಂಟ್ರಿ ಇದೆ!' : 'Duplicate entry prevented for ' + customerId + ' on ' + date);
+      }
+      db.milkEntries.unshift({ id: Date.now(), date, customerId, morning, evening, rate, settledId: null });
+      saveDB();
+      renderAll();
+      alert(currentLang === 'kn' ? 'ಯಶಸ್ವಿಯಾಗಿ ಸೇವ್ ಆಗಿದೆ!' : 'Saved!');
+    }
+
+    function openAdvanceModal() {
+      document.getElementById('advDate').value = '2026-12-09';
+      document.getElementById('advanceModal').classList.remove('hidden');
+      document.getElementById('advanceModal').classList.add('flex');
+    }
+
+    function openManualRepayModal() {
+      document.getElementById('repayModal').classList.remove('hidden');
+      document.getElementById('repayModal').classList.add('flex');
+    }
+
+    function openCustomerModal() {
+      document.getElementById('editCustId').value = '';
+      document.getElementById('custName').value = '';
+      document.getElementById('custMobile').value = '';
+      document.getElementById('custVillage').value = '';
+      document.getElementById('customerModal').classList.remove('hidden');
+      document.getElementById('customerModal').classList.add('flex');
+    }
+
+    function openEditCustomerModal() {
+      const c = getCustomer(selectedProfileCustomerId);
+      document.getElementById('editCustId').value = c.id;
+      document.getElementById('custName').value = c.name;
+      document.getElementById('custMobile').value = c.mobile;
+      document.getElementById('custVillage').value = c.village;
+      document.getElementById('custMilkType').value = c.milkType;
+      document.getElementById('custRate').value = c.rate;
+      document.getElementById('customerModal').classList.remove('hidden');
+      document.getElementById('customerModal').classList.add('flex');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.getElementById(id).classList.remove('flex');
+    }
+
+    function saveCustomer() {
+      const editId = document.getElementById('editCustId').value;
+      const name = document.getElementById('custName').value.trim();
+      const mobile = document.getElementById('custMobile').value.trim();
+      const village = document.getElementById('custVillage').value.trim();
+      const milkType = document.getElementById('custMilkType').value;
+      const rate = parseFloat(document.getElementById('custRate').value) || 40;
+      if (!name || !mobile) return alert('Name and mobile required.');
+
+      if (editId) {
+        const c = getCustomer(editId);
+        Object.assign(c, { name, mobile, village, milkType, rate });
+      } else {
+        const id = `CUST-00${db.customers.length + 1}`;
+        db.customers.push({ id, name, mobile, village, milkType, rate, status: 'ACTIVE' });
+        db.loanAccounts[id] = { totalAdvance: 0, totalRepaid: 0, balance: 0, weeklyDeduction: 0, status: 'NO_LOAN' };
+      }
+      saveDB();
+      closeModal('customerModal');
+      renderAll();
+    }
+
+    function saveAdvance() {
+      const customerId = document.getElementById('advCustomer').value;
+      const date = document.getElementById('advDate').value;
+      const amount = parseFloat(document.getElementById('advAmount').value) || 0;
+      const weeklyDed = parseFloat(document.getElementById('advWeeklyDed').value) || 0;
+      const reason = document.getElementById('advReason').value.trim() || 'Advance';
+      const acc = db.loanAccounts[customerId] || { totalAdvance: 0, totalRepaid: 0, balance: 0, weeklyDeduction: 0, status: 'NO_LOAN' };
+      acc.totalAdvance += amount;
+      acc.balance += amount;
+      acc.weeklyDeduction = weeklyDed;
+      acc.status = 'ACTIVE';
+      db.loanAccounts[customerId] = acc;
+      db.loanTransactions.push({ id: Date.now(), customerId, date, desc: `Advance Given (${reason})`, debit: amount, credit: 0, balance: acc.balance });
+      saveDB();
+      closeModal('advanceModal');
+      renderAll();
+    }
+
+    function saveManualRepayment() {
+      const customerId = document.getElementById('repCustomer').value;
+      const amount = parseFloat(document.getElementById('repAmount').value) || 0;
+      const remarks = document.getElementById('repRemarks').value.trim() || 'Manual Repayment';
+      const acc = db.loanAccounts[customerId];
+      if (!acc || acc.balance <= 0) return alert('No active loan balance.');
+      const actual = Math.min(amount, acc.balance);
+      acc.totalRepaid += actual;
+      acc.balance -= actual;
+      if (acc.balance === 0) acc.status = 'CLOSED';
+      db.loanTransactions.push({ id: Date.now(), customerId, date: '2026-12-09', desc: remarks, debit: 0, credit: actual, balance: acc.balance });
+      saveDB();
+      closeModal('repayModal');
+      renderAll();
+    }
+
+    function calculateAllWeeklySettlements() {
+      const start = document.getElementById('settleStart').value;
+      const end = document.getElementById('settleEnd').value;
+      db.customers.forEach(c => {
+        if (db.settlements.some(s => s.customerId === c.id && s.start === start && s.end === end)) return;
+        const entries = db.milkEntries.filter(e => e.customerId === c.id && e.date >= start && e.date <= end && !e.settledId);
+        if (!entries.length) return;
+        const totalQty = entries.reduce((s, e) => s + e.morning + e.evening, 0);
+        const totalMilkAmt = entries.reduce((s, e) => s + (e.morning + e.evening) * e.rate, 0);
+        const loan = db.loanAccounts[c.id] || { balance: 0, weeklyDeduction: 0, status: 'NO_LOAN' };
+        const actualDed = Math.min(loan.status === 'ACTIVE' ? loan.weeklyDeduction : 0, loan.balance, totalMilkAmt);
+        const sid = `SET-${Date.now()}-${c.id}`;
+        entries.forEach(e => e.settledId = sid);
+        db.settlements.unshift({
+          id: sid, customerId: c.id, start, end, totalQty, totalMilkAmt,
+          prevLoan: loan.balance, actualDed, netPayable: totalMilkAmt - actualDed,
+          remLoan: loan.balance - actualDed, status: 'PENDING'
+        });
+      });
+      saveDB();
+      renderAll();
+    }
+
+    function approveSettlement(id) {
+      const st = db.settlements.find(s => s.id === id);
+      if (!st || st.status !== 'PENDING') return;
+      if (st.actualDed > 0) {
+        const acc = db.loanAccounts[st.customerId];
+        acc.totalRepaid += st.actualDed;
+        acc.balance = Math.max(0, acc.balance - st.actualDed);
+        if (acc.balance === 0) acc.status = 'CLOSED';
+        db.loanTransactions.push({
+          id: Date.now(), customerId: st.customerId, date: st.end,
+          desc: `Weekly Deduction (${st.start} to ${st.end})`, debit: 0, credit: st.actualDed, balance: acc.balance
+        });
+      }
+      st.status = 'APPROVED';
+      saveDB();
+      renderAll();
+    }
+
+    function renderDashboard() {
+      const totalQty = db.milkEntries.reduce((s, e) => s + e.morning + e.evening, 0);
+      const totalAmt = db.milkEntries.reduce((s, e) => s + (e.morning + e.evening) * e.rate, 0);
+      const loans = Object.values(db.loanAccounts);
+      const totalOut = loans.reduce((s, l) => s + l.balance, 0);
+
+      document.getElementById('dashboardKpiGrid').innerHTML = [
+        { label: t('kpi_customers'), val: db.customers.length },
+        { label: t('kpi_milk_qty'), val: `${totalQty.toFixed(1)} L` },
+        { label: t('kpi_milk_amt'), val: `₹${totalAmt.toLocaleString('en-IN')}` },
+        { label: t('kpi_loans'), val: `₹${totalOut.toLocaleString('en-IN')}` }
+      ].map(k => `<div class="bg-white rounded-2xl border border-emerald-100 p-4 shadow-sm"><p class="text-xs font-semibold text-slate-500">${k.label}</p><p class="text-2xl font-extrabold text-emerald-950 mt-1">${k.val}</p></div>`).join('');
+
+      document.getElementById('dashRecentMilkBody').innerHTML = db.milkEntries.slice(0, 5).map(e => {
+        const c = getCustomer(e.customerId);
+        return `<tr>
+          <td class="py-2.5 px-3">${e.date}</td>
+          <td class="py-2.5 px-3 font-bold">${c.name} <span class="text-xs text-slate-400">(${c.id})</span></td>
+          <td class="py-2.5 px-3 text-xs">${e.morning}L / ₹${(e.morning * e.rate).toFixed(0)}</td>
+          <td class="py-2.5 px-3 text-xs">${e.evening}L / ₹${(e.evening * e.rate).toFixed(0)}</td>
+          <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700">₹${((e.morning + e.evening) * e.rate).toFixed(0)}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('dashLoanSummaryList').innerHTML = db.customers.map(c => {
+        const l = db.loanAccounts[c.id] || { balance: 0 };
+        return `<div onclick="openCustomerProfile('${c.id}')" class="cursor-pointer flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/50 hover:bg-emerald-100/70 transition text-xs">
+          <div><p class="font-extrabold">${c.name} (${c.id})</p><p class="text-slate-500">${c.village} • ${c.mobile}</p></div>
+          <span class="font-extrabold ${l.balance > 0 ? 'text-red-600' : 'text-emerald-700'}">₹${l.balance} →</span>
+        </div>`;
+      }).join('');
+    }
+
+    function renderAll() {
+      populateDropdowns();
+      renderDashboard();
+      renderCustomerProfile();
+
+      document.getElementById('allMilkEntriesBody').innerHTML = db.milkEntries.map(e => {
+        const c = getCustomer(e.customerId);
+        return `<tr>
+          <td class="py-2.5 px-3">${e.date}</td>
+          <td class="py-2.5 px-3 font-bold">${c.name} (${c.id})</td>
+          <td class="py-2.5 px-3">${e.morning}L / ₹${(e.morning * e.rate).toFixed(0)}</td>
+          <td class="py-2.5 px-3">${e.evening}L / ₹${(e.evening * e.rate).toFixed(0)}</td>
+          <td class="py-2.5 px-3 font-bold">${(e.morning + e.evening).toFixed(2)} L</td>
+          <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700">₹${((e.morning + e.evening) * e.rate).toFixed(2)}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('customerCardsGrid').innerHTML = db.customers.map(c => {
+        const l = db.loanAccounts[c.id] || { balance: 0 };
+        return `<div onclick="openCustomerProfile('${c.id}')" class="cursor-pointer rounded-2xl border border-slate-200 hover:border-emerald-500 p-4 space-y-1.5 transition">
+          <div class="flex justify-between text-xs"><span class="font-extrabold text-emerald-800">${c.id}</span><span>₹${c.rate}/L</span></div>
+          <h3 class="font-extrabold text-base">${c.name}</h3>
+          <p class="text-xs text-slate-500">📍 ${c.village} • 📞 ${c.mobile}</p>
+          <p class="text-xs font-bold pt-2 border-t ${l.balance > 0 ? 'text-red-600' : 'text-emerald-700'}">${t('prof_loan_bal')}: ₹${l.balance}</p>
+        </div>`;
+      }).join('');
+
+      const loanCust = document.getElementById('loanPassbookCustomerSelect').value || 'CUST-001';
+      document.getElementById('loanLedgerTableBody').innerHTML = db.loanTransactions.filter(t => t.customerId === loanCust).map(t => `
+        <tr>
+          <td class="py-2.5 px-3">${t.date}</td>
+          <td class="py-2.5 px-3 font-semibold">${t.desc}</td>
+          <td class="py-2.5 px-3 text-red-600 font-bold">${t.debit > 0 ? '₹' + t.debit : '-'}</td>
+          <td class="py-2.5 px-3 text-emerald-700 font-bold">${t.credit > 0 ? '₹' + t.credit : '-'}</td>
+          <td class="py-2.5 px-3 text-right font-extrabold">₹${t.balance}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('settlementsTableBody').innerHTML = db.settlements.map(s => {
+        const c = getCustomer(s.customerId);
+        return `<tr>
+          <td class="py-2.5 px-3 font-bold">${c.name} (${c.id})</td>
+          <td class="py-2.5 px-3 text-xs">${s.start} → ${s.end}</td>
+          <td class="py-2.5 px-3">₹${s.totalMilkAmt}</td>
+          <td class="py-2.5 px-3 text-red-600 font-bold">-₹${s.actualDed}</td>
+          <td class="py-2.5 px-3 text-emerald-700 font-extrabold">₹${s.netPayable}</td>
+          <td class="py-2.5 px-3 font-bold">₹${s.remLoan}</td>
+          <td class="py-2.5 px-3">${s.status === 'PENDING' ? `<button onclick="approveSettlement('${s.id}')" class="px-2.5 py-1 rounded bg-amber-500 text-white text-xs font-bold">Approve</button>` : `<span class="text-xs font-extrabold text-emerald-700">${s.status}</span>`}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    document.getElementById('entryDate').value = '2026-12-09';
+    document.getElementById('settleStart').value = '2026-12-01';
+    document.getElementById('settleEnd').value = '2026-12-07';
+    switchLanguage(currentLang);
+    onMilkCustomerChange();
+  </script>
+</body>
+</html>
