@@ -2,7 +2,7 @@ CREATE DATABASE IF NOT EXISTS smart_milk_diary CHARACTER SET utf8mb4 COLLATE utf
 USE smart_milk_diary;
 
 -- 1. Users (Admin, Employee, Customer Login)
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(120) NOT NULL,
   mobile VARCHAR(15) NOT NULL UNIQUE,
@@ -15,7 +15,7 @@ CREATE TABLE users (
 );
 
 -- 2. Customers
-CREATE TABLE customers (
+CREATE TABLE IF NOT EXISTS customers (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_code VARCHAR(20) NOT NULL UNIQUE,
   user_id INT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE customers (
 );
 
 -- 3. Employees
-CREATE TABLE employees (
+CREATE TABLE IF NOT EXISTS employees (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL UNIQUE,
   employee_code VARCHAR(20) NOT NULL UNIQUE,
@@ -47,7 +47,7 @@ CREATE TABLE employees (
 );
 
 -- 4. Admin-Configurable Fat-Based Rate Chart
-CREATE TABLE fat_rate_chart (
+CREATE TABLE IF NOT EXISTS fat_rate_chart (
   id INT AUTO_INCREMENT PRIMARY KEY,
   milk_type ENUM('COW', 'BUFFALO', 'MIXED') NOT NULL DEFAULT 'BUFFALO',
   min_fat DECIMAL(4,2) NOT NULL,
@@ -63,7 +63,7 @@ CREATE TABLE fat_rate_chart (
 );
 
 -- 5. Legacy / Custom Milk Rates
-CREATE TABLE milk_rates (
+CREATE TABLE IF NOT EXISTS milk_rates (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NULL,
   milk_type ENUM('COW', 'BUFFALO', 'MIXED') NOT NULL,
@@ -75,8 +75,8 @@ CREATE TABLE milk_rates (
   FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
--- 6. Daily Milk Entries (Separate Morning/Evening Fat % + Locked Historical Rates)
-CREATE TABLE milk_entries (
+-- 6. Daily Milk Earnings Table (Separate Morning/Evening Fat % + Locked Historical Rates)
+CREATE TABLE IF NOT EXISTS milk_entries (
   id INT AUTO_INCREMENT PRIMARY KEY,
   entry_date DATE NOT NULL,
   customer_id INT NOT NULL,
@@ -106,8 +106,8 @@ CREATE TABLE milk_entries (
   CONSTRAINT chk_eve_fat CHECK (evening_qty = 0 OR (evening_fat IS NOT NULL AND evening_rate > 0))
 );
 
--- 7. Customer Loan Master Account
-CREATE TABLE loan_accounts (
+-- 7. Customer Loan Master Summary Account (Aggregated Across All Loans of a Customer)
+CREATE TABLE IF NOT EXISTS loan_accounts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL UNIQUE,
   total_advance_given DECIMAL(12,2) NOT NULL DEFAULT 0.00,
@@ -120,11 +120,39 @@ CREATE TABLE loan_accounts (
   FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 
+-- 7B. Individual Customer Loans (Supports Multiple Loans + Fixed/Percentage/Custom + Pause/Resume/Close)
+CREATE TABLE IF NOT EXISTS customer_loans (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  loan_code VARCHAR(25) NOT NULL UNIQUE,
+  customer_id INT NOT NULL,
+  loan_date DATE NOT NULL,
+  principal_amount DECIMAL(12,2) NOT NULL,
+  repaid_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  remaining_balance DECIMAL(12,2) NOT NULL,
+  deduction_mode ENUM('FIXED', 'PERCENTAGE', 'CUSTOM') NOT NULL DEFAULT 'FIXED',
+  deduction_value DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  status ENUM('ACTIVE', 'PAUSED', 'CLOSED') NOT NULL DEFAULT 'ACTIVE',
+  reason VARCHAR(255) NOT NULL,
+  notes TEXT NULL,
+  recorded_by INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (customer_id) REFERENCES customers(id),
+  FOREIGN KEY (recorded_by) REFERENCES users(id),
+  INDEX idx_cust_loans_status (customer_id, status),
+  CONSTRAINT chk_loan_principal CHECK (principal_amount > 0),
+  CONSTRAINT chk_loan_balance_nonneg CHECK (remaining_balance >= 0),
+  CONSTRAINT chk_loan_ded_val CHECK (
+    deduction_value >= 0 AND (deduction_mode <> 'PERCENTAGE' OR deduction_value <= 100)
+  )
+);
+
 -- 8. Advances
-CREATE TABLE advances (
+CREATE TABLE IF NOT EXISTS advances (
   id INT AUTO_INCREMENT PRIMARY KEY,
   advance_code VARCHAR(25) NOT NULL UNIQUE,
   customer_id INT NOT NULL,
+  loan_id INT NULL,
   advance_date DATE NOT NULL,
   amount DECIMAL(10,2) NOT NULL,
   reason VARCHAR(255) NOT NULL,
@@ -134,13 +162,15 @@ CREATE TABLE advances (
   recorded_by INT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (customer_id) REFERENCES customers(id),
+  FOREIGN KEY (loan_id) REFERENCES customer_loans(id) ON DELETE SET NULL,
   FOREIGN KEY (recorded_by) REFERENCES users(id)
 );
 
--- 9. Loan Transactions
-CREATE TABLE loan_transactions (
+-- 9. Loan Transactions (Date-Wise Repayment & Disbursement Ledger)
+CREATE TABLE IF NOT EXISTS loan_transactions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL,
+  loan_id INT NULL,
   txn_date DATE NOT NULL,
   txn_type ENUM('ADVANCE_GIVEN', 'WEEKLY_DEDUCTION', 'MANUAL_REPAYMENT', 'ADJUSTMENT', 'LOAN_CLOSED') NOT NULL,
   description VARCHAR(255) NOT NULL,
@@ -151,12 +181,14 @@ CREATE TABLE loan_transactions (
   created_by INT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (customer_id) REFERENCES customers(id),
+  FOREIGN KEY (loan_id) REFERENCES customer_loans(id) ON DELETE SET NULL,
   FOREIGN KEY (created_by) REFERENCES users(id),
-  INDEX idx_loan_txn_customer (customer_id, txn_date)
+  INDEX idx_loan_txn_customer (customer_id, txn_date),
+  INDEX idx_loan_txn_loan (loan_id, txn_date)
 );
 
--- 10. Weekly Settlements
-CREATE TABLE weekly_settlements (
+-- 10. Weekly Settlements (Unique Week Constraint Prevents Duplicate Deductions)
+CREATE TABLE IF NOT EXISTS weekly_settlements (
   id INT AUTO_INCREMENT PRIMARY KEY,
   settlement_code VARCHAR(25) NOT NULL UNIQUE,
   customer_id INT NOT NULL,
@@ -181,22 +213,25 @@ CREATE TABLE weekly_settlements (
   FOREIGN KEY (approved_by) REFERENCES users(id)
 );
 
--- 11. Loan Deductions
-CREATE TABLE loan_deductions (
+-- 11. Loan Deductions (Per-Settlement & Per-Loan Audit Record)
+CREATE TABLE IF NOT EXISTS loan_deductions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL,
-  weekly_settlement_id INT NOT NULL UNIQUE,
+  loan_id INT NULL,
+  weekly_settlement_id INT NOT NULL,
   deduction_date DATE NOT NULL,
   scheduled_amount DECIMAL(10,2) NOT NULL,
   deducted_amount DECIMAL(10,2) NOT NULL,
   balance_before DECIMAL(12,2) NOT NULL,
   balance_after DECIMAL(12,2) NOT NULL,
+  UNIQUE KEY uq_settlement_loan (weekly_settlement_id, loan_id),
   FOREIGN KEY (customer_id) REFERENCES customers(id),
+  FOREIGN KEY (loan_id) REFERENCES customer_loans(id) ON DELETE SET NULL,
   FOREIGN KEY (weekly_settlement_id) REFERENCES weekly_settlements(id)
 );
 
 -- 12. Monthly Bills
-CREATE TABLE monthly_bills (
+CREATE TABLE IF NOT EXISTS monthly_bills (
   id INT AUTO_INCREMENT PRIMARY KEY,
   bill_number VARCHAR(30) NOT NULL UNIQUE,
   customer_id INT NOT NULL,
@@ -219,7 +254,7 @@ CREATE TABLE monthly_bills (
 );
 
 -- 13. Bill Items (Preserves Daily Morning/Evening Fat % and Locked Rates)
-CREATE TABLE bill_items (
+CREATE TABLE IF NOT EXISTS bill_items (
   id INT AUTO_INCREMENT PRIMARY KEY,
   monthly_bill_id INT NOT NULL,
   entry_date DATE NOT NULL,
@@ -234,8 +269,8 @@ CREATE TABLE bill_items (
   FOREIGN KEY (monthly_bill_id) REFERENCES monthly_bills(id) ON DELETE CASCADE
 );
 
--- 14. Payments
-CREATE TABLE payments (
+-- 14. Payments (Separate Accounting Table for Customer Payouts)
+CREATE TABLE IF NOT EXISTS payments (
   id INT AUTO_INCREMENT PRIMARY KEY,
   payment_code VARCHAR(25) NOT NULL UNIQUE,
   customer_id INT NOT NULL,
@@ -256,7 +291,7 @@ CREATE TABLE payments (
 );
 
 -- 15. Payment Receipts
-CREATE TABLE payment_receipts (
+CREATE TABLE IF NOT EXISTS payment_receipts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   receipt_number VARCHAR(30) NOT NULL UNIQUE,
   payment_id INT NOT NULL UNIQUE,
@@ -266,7 +301,7 @@ CREATE TABLE payment_receipts (
 );
 
 -- 16. Delivery Schedules & Holidays
-CREATE TABLE delivery_schedules (
+CREATE TABLE IF NOT EXISTS delivery_schedules (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NULL,
   schedule_date DATE NOT NULL,
@@ -277,7 +312,7 @@ CREATE TABLE delivery_schedules (
 );
 
 -- 17. Notifications
-CREATE TABLE notifications (
+CREATE TABLE IF NOT EXISTS notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
   customer_id INT NOT NULL,
   channel ENUM('WHATSAPP', 'IN_APP', 'SMS') NOT NULL DEFAULT 'WHATSAPP',
@@ -289,7 +324,7 @@ CREATE TABLE notifications (
 );
 
 -- 18. Audit Logs
-CREATE TABLE audit_logs (
+CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
   action VARCHAR(80) NOT NULL,
@@ -302,7 +337,7 @@ CREATE TABLE audit_logs (
 );
 
 -- 19. Business Settings
-CREATE TABLE business_settings (
+CREATE TABLE IF NOT EXISTS business_settings (
   id INT PRIMARY KEY DEFAULT 1,
   dairy_name VARCHAR(150) NOT NULL DEFAULT 'Shree Basaveshwar Dairy Farm',
   owner_name VARCHAR(120) NOT NULL DEFAULT 'Dairy Owner',
@@ -313,13 +348,33 @@ CREATE TABLE business_settings (
   settlement_day ENUM('SUNDAY', 'MONDAY', 'SATURDAY') NOT NULL DEFAULT 'SUNDAY'
 );
 
+-- Seed Default Admin User (id = 1)
+INSERT IGNORE INTO users (id, name, mobile, email, password_hash, role) VALUES
+(1, 'Dairy Admin', '9900000000', 'admin@smartmilkdiary.local', 'hashed_admin_pass', 'ADMIN');
+
 -- Seed Default Fat Rate Slabs
-INSERT INTO fat_rate_chart (milk_type, min_fat, max_fat, rate_per_litre) VALUES
-('COW', 3.00, 3.90, 35.00),
-('COW', 4.00, 4.90, 38.00),
-('COW', 5.00, 6.50, 42.00),
-('BUFFALO', 5.00, 5.90, 44.00),
-('BUFFALO', 6.00, 6.90, 48.00),
-('BUFFALO', 7.00, 10.00, 52.00),
-('MIXED', 4.00, 5.40, 40.00),
-('MIXED', 5.50, 7.50, 45.00);
+INSERT IGNORE INTO fat_rate_chart (id, milk_type, min_fat, max_fat, rate_per_litre, updated_by) VALUES
+(1, 'COW', 3.00, 3.90, 35.00, 1),
+(2, 'COW', 4.00, 4.90, 38.00, 1),
+(3, 'COW', 5.00, 6.50, 42.00, 1),
+(4, 'BUFFALO', 5.00, 5.90, 44.00, 1),
+(5, 'BUFFALO', 6.00, 6.90, 48.00, 1),
+(6, 'BUFFALO', 7.00, 10.00, 52.00, 1),
+(7, 'MIXED', 4.00, 5.40, 40.00, 1),
+(8, 'MIXED', 5.50, 7.50, 45.00, 1);
+
+-- Seed Basavaraj Customer + ₹50,000 Loan (₹600/week fixed recovery)
+INSERT IGNORE INTO customers (id, customer_code, name, mobile, village_address, registration_date, milk_type, status) VALUES
+(1, 'CUST-001', 'Basavaraj', '9876543210', 'Pattihal KB', '2026-11-01', 'BUFFALO', 'ACTIVE');
+
+INSERT IGNORE INTO loan_accounts
+(customer_id, total_advance_given, total_repaid, outstanding_balance, repayment_mode, scheduled_deduction_amount, loan_status)
+VALUES (1, 50000.00, 0.00, 50000.00, 'WEEKLY_FIXED', 600.00, 'ACTIVE');
+
+INSERT IGNORE INTO customer_loans
+(id, loan_code, customer_id, loan_date, principal_amount, repaid_amount, remaining_balance, deduction_mode, deduction_value, status, reason, recorded_by)
+VALUES (1, 'LN-1001', 1, '2026-11-25', 50000.00, 0.00, 50000.00, 'FIXED', 600.00, 'ACTIVE', 'Dairy Farm Expansion Loan', 1);
+
+INSERT IGNORE INTO loan_transactions
+(customer_id, loan_id, txn_date, txn_type, description, debit_amount, credit_amount, balance_after, reference_id, created_by)
+VALUES (1, 1, '2026-11-25', 'ADVANCE_GIVEN', 'Loan Registered (Dairy Farm Expansion Loan)', 50000.00, 0.00, 50000.00, 'LN-1001', 1);
